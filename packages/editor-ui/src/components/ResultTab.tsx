@@ -47,7 +47,7 @@ function codeToInt(value: unknown): number {
   return Number.isNaN(n) ? Number.POSITIVE_INFINITY : n;
 }
 
-type ItemFilterOption = { name: string; code: string; label: string };
+type ItemFilterOption = { code: string; name: string; label: string };
 
 function uniqueSortedSeats(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))].sort((a, b) => {
@@ -72,46 +72,88 @@ function itemNumberOf(row: JsonObject): string {
   return cellText(row.Code).trim() || itemCode;
 }
 
-/** 与检定方案相同：下拉展示「编号 · 名称」，按编号数值排序 */
+function sameItemCode(a: string, b: string): boolean {
+  if (a === b) return true;
+  const na = codeToInt(a);
+  const nb = codeToInt(b);
+  return na !== Number.POSITIVE_INFINITY && na === nb;
+}
+
+/** 按试验编号分组去重；下拉展示「编号 · 名称」，按编号数值排序 */
 function uniqueItemOptions(rows: JsonObject[], testItems: JsonObject[]): ItemFilterOption[] {
-  const bhByName = new Map<string, string>();
+  const nameByBh = new Map<string, string>();
   for (const item of testItems) {
-    const name = cellText(item.Name);
-    const bh = cellText(item.BH);
-    if (!name || !bh) continue;
-    const prev = bhByName.get(name);
-    if (prev === undefined || codeToInt(bh) < codeToInt(prev)) {
-      bhByName.set(name, bh);
+    const bh = cellText(item.BH).trim();
+    const name = cellText(item.Name).trim();
+    if (!bh || !name) continue;
+    const prev = nameByBh.get(bh);
+    if (prev === undefined || name.length < prev.length) {
+      nameByBh.set(bh, name);
     }
   }
 
-  const best = new Map<string, string>();
+  type Group = { code: string; names: Map<string, number> };
+  const groups = new Map<number | string, Group>();
   for (const row of rows) {
     const raw = cellText(row.ItemName);
     if (!raw) continue;
     const name = stripItemSuffix(raw) || raw;
-    const code = bhByName.get(name) || bhByName.get(raw) || itemNumberOf(row);
-    const prev = best.get(name);
-    if (prev === undefined || codeToInt(code) < codeToInt(prev)) {
-      best.set(name, code);
+    const code = itemNumberOf(row);
+    if (!name && !code) continue;
+    const numeric = codeToInt(code);
+    const key = numeric === Number.POSITIVE_INFINITY ? `n:${name}` : numeric;
+    let group = groups.get(key);
+    if (!group) {
+      group = { code, names: new Map() };
+      groups.set(key, group);
+    } else if (!group.code && code) {
+      group.code = code;
     }
+    if (name) group.names.set(name, (group.names.get(name) ?? 0) + 1);
   }
 
-  return [...best.entries()]
+  const catalogName = (code: string): string | undefined => {
+    const exact = nameByBh.get(code);
+    if (exact) return exact;
+    for (const [bh, name] of nameByBh) {
+      if (sameItemCode(bh, code)) return name;
+    }
+    return undefined;
+  };
+
+  const pickName = (group: Group): string => {
+    if (group.code) {
+      const fromCatalog = catalogName(group.code);
+      if (fromCatalog) return fromCatalog;
+    }
+    return (
+      [...group.names.entries()].sort(
+        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh")
+      )[0]?.[0] ?? group.code
+    );
+  };
+
+  return [...groups.values()]
     .sort(
       (a, b) =>
-        codeToInt(a[1]) - codeToInt(b[1]) || a[0].localeCompare(b[0], "zh")
+        codeToInt(a.code) - codeToInt(b.code) ||
+        pickName(a).localeCompare(pickName(b), "zh")
     )
-    .map(([name, code]) => ({
-      name,
-      code,
-      label: code ? `${code} · ${name}` : name,
-    }));
+    .map((group) => {
+      const name = pickName(group);
+      return {
+        code: group.code,
+        name,
+        label: group.code ? `${group.code} · ${name}` : name,
+      };
+    });
 }
 
-function rowMatchesItemName(row: JsonObject, itemName: string): boolean {
+function rowMatchesItemCode(row: JsonObject, filter: string): boolean {
+  const code = itemNumberOf(row);
+  if (code) return sameItemCode(code, filter);
   const raw = cellText(row.ItemName);
-  return raw === itemName || stripItemSuffix(raw) === itemName;
+  return raw === filter || stripItemSuffix(raw) === filter;
 }
 
 function sortResultRows(rows: JsonObject[]): JsonObject[] {
@@ -130,7 +172,7 @@ function sortResultRows(rows: JsonObject[]): JsonObject[] {
 }
 
 export function ResultTab({ data, templates, onChange }: Props) {
-  const [itemName, setItemName] = useState("");
+  const [itemCode, setItemCode] = useState("");
   const [meterSeat, setMeterSeat] = useState("");
   const [editing, setEditing] = useState<{
     loc: ResultRowLocator;
@@ -138,7 +180,7 @@ export function ResultTab({ data, templates, onChange }: Props) {
   } | null>(null);
   const rows = (data.ResultDetailList ?? []) as JsonObject[];
   const testItems = (data.TestItemList ?? []) as JsonObject[];
-  const filtered = Boolean(itemName || meterSeat);
+  const filtered = Boolean(itemCode || meterSeat);
 
   const itemOptions = useMemo(
     () => uniqueItemOptions(rows, testItems),
@@ -151,12 +193,12 @@ export function ResultTab({ data, templates, onChange }: Props) {
 
   const visibleRows = useMemo(() => {
     const filteredRows = rows.filter((row) => {
-      if (itemName && !rowMatchesItemName(row, itemName)) return false;
+      if (itemCode && !rowMatchesItemCode(row, itemCode)) return false;
       if (meterSeat && cellText(row.MeterSeat) !== meterSeat) return false;
       return true;
     });
     return sortResultRows(filteredRows);
-  }, [rows, itemName, meterSeat]);
+  }, [rows, itemCode, meterSeat]);
 
 
   const handleChange = (nextVisible: JsonObject[]) => {
@@ -211,12 +253,12 @@ export function ResultTab({ data, templates, onChange }: Props) {
           <span>试验项目</span>
           <select
             className="item-filter-select"
-            value={itemName}
-            onChange={(e) => setItemName(e.target.value)}
+            value={itemCode}
+            onChange={(e) => setItemCode(e.target.value)}
           >
             <option value="">全部</option>
             {itemOptions.map((opt) => (
-              <option key={opt.name} value={opt.name}>
+              <option key={opt.code || `name:${opt.name}`} value={opt.code || opt.name}>
                 {opt.label}
               </option>
             ))}
