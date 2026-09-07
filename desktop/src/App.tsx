@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { WisdomEditorApp } from "@wisdom/editor-ui";
 import { TauriHost } from "./tauriBridge";
+import { UpdateDialog } from "./update/UpdateDialog";
 
 export function App() {
   const host = useMemo(() => new TauriHost(), []);
@@ -101,6 +102,7 @@ export function App() {
       <div className="desktop-editor">
         <WisdomEditorApp bridge={bridge} />
       </div>
+      <UpdateDialog host={host} />
     </div>
   );
 }

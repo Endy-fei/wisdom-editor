@@ -62,3 +62,73 @@ body,
 .desktop-editor .page {
   height: 100%;
 }
+
+.update-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.update-dialog {
+  min-width: 360px;
+  max-width: 440px;
+  padding: 20px 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.update-dialog-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.update-dialog-body {
+  margin: 0 0 16px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.update-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.update-dialog-actions .btn {
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--panel-3), var(--panel-2));
+  font: inherit;
+  font-weight: 500;
+}
+
+.update-dialog-actions .btn:hover {
+  border-color: var(--mint-focus-border);
+  background: linear-gradient(180deg, var(--panel-hover), var(--panel-3));
+}
+
+.update-dialog-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-input);
+}
+
+.update-dialog-progress-bar {
+  height: 100%;
+  background: var(--mint);
+  transition: width 120ms linear;
+}

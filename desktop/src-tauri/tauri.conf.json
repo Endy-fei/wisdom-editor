@@ -52,7 +52,18 @@
       "nsis": {
         "installMode": "currentUser"
       }
-    }
+    },
+    "createUpdaterArtifacts": true
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM0NzdEN0MwMTM0Nzc1NTQKUldSVWRVY1R3TmQzTkljcEpsdmpvL2dOSm5yT2RWSTRCa0dNTUlYSXoyeFNoSklBSWRrNGlOMHkK",
+      "endpoints": [
+        "https://github.com/Endy-fei/wisdom-editor/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
 }

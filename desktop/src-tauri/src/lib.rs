@@ -10,6 +10,8 @@ use tauri::menu::{MenuBuilder, PredefinedMenuItem, SubmenuBuilder};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState {
             startup_path: Mutex::new(None),
         })
@@ -35,7 +37,14 @@ pub fn run() {
                 .item(&PredefinedMenuItem::quit(app, Some("退出"))?)
                 .build()?;
 
-            let menu = MenuBuilder::new(app).item(&file_menu).build()?;
+            let help_menu = SubmenuBuilder::new(app, "帮助")
+                .text("menu-check-update", "检查更新")
+                .build()?;
+
+            let menu = MenuBuilder::new(app)
+                .item(&file_menu)
+                .item(&help_menu)
+                .build()?;
             app.set_menu(menu)?;
 
             let handle = app.handle().clone();
@@ -46,6 +55,7 @@ pub fn run() {
                     "menu-merge" => Some("menu-merge"),
                     "menu-save" => Some("menu-save"),
                     "menu-save-as" => Some("menu-save-as"),
+                    "menu-check-update" => Some("menu-check-update"),
                     _ => None,
                 };
                 if let Some(name) = event_name {

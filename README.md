@@ -96,6 +96,10 @@ desktop/src-tauri/target/release/bundle/nsis/Wisdom Editor_<version>_x64-setup.e
 
 安装包会注册 `.wisdom` 文件关联。发版推荐走第三节 CI。
 
+启动后会自动检查 GitHub Releases 上的新版本；也可使用菜单 **帮助 → 检查更新**。发现新版本后可在应用内下载并安装。已安装的不含更新器的版本（例如 1.0.9）需要先手动安装一版带更新器的包，之后才能自动更新。
+
+本地 `npm run desktop:build` 需要环境变量 `TAURI_SIGNING_PRIVATE_KEY`（以及可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），否则无法生成更新签名。`npm run desktop:dev` 不需要。
+
 > 首次打包请确认 [Rust](https://rustup.rs/)、WebView2、VS Build Tools（C++）等，见 [Tauri 环境说明](https://v2.tauri.app/start/prerequisites/)。
 
 ---
@@ -113,6 +117,8 @@ desktop/src-tauri/target/release/bundle/nsis/Wisdom Editor_<version>_x64-setup.e
 | --- | --- |
 | `OVSX_PAT` | [Open VSX Access Token](https://open-vsx.org/user-settings/tokens) |
 | `VSCE_PAT` | [Azure DevOps PAT](https://dev.azure.com/endyfei/_usersSettings/tokens)（`Marketplace (Manage)` + `All accessible organizations`）。须在 **Microsoft account** 目录下的组织签发（本仓库用 `endyfei`）；在 Entra「默认目录」组织（如 `myconjure`）签发会对已有扩展 Access Denied |
+| `TAURI_SIGNING_PRIVATE_KEY` | 桌面更新包签名私钥全文（`npx tauri signer generate` 生成，勿提交仓库） |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 上述私钥密码；无密码时可留空 |
 
 ```bash
 npm run version:set -- 1.0.4
