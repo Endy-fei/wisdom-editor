@@ -10,6 +10,7 @@ import {
 } from "@wisdom/core";
 import { WisdomDocument } from "./wisdomDocument";
 import { buildWisdomWebviewHtml } from "./webviewHtml";
+import { handleDataSetWebviewMessage } from "./dataSetWebview";
 import { handleMergeWebviewMessage } from "./mergeIo";
 import type { HostToWebview, MergeFilePayload, WebviewToHost } from "./messages";
 
@@ -137,6 +138,9 @@ export class WisdomEditorProvider implements vscode.CustomEditorProvider<WisdomD
       }
       if (raw.type === "edit") {
         document.replaceData(ensureWisdomShape(raw.data as WisdomRoot));
+        return;
+      }
+      if (await handleDataSetWebviewMessage(webviewPanel.webview, raw)) {
         return;
       }
       await handleMergeWebviewMessage(webviewPanel.webview, raw);

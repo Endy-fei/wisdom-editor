@@ -39,6 +39,24 @@ export {
   SCHEME_POINT_IDENTITY_KEYS,
   pointKeyOf,
 } from "./mergeWisdom";
+export {
+  formatSaveTime,
+  assertTableName,
+  dataSetRowFromWisdom,
+  assertDataSetRow,
+  quoteIdent,
+  dataSetInsertSql,
+  renderDataSetInsert,
+  DATA_SET_DUPLICATE_MESSAGE,
+} from "./dataSetInsert";
+export type {
+  SqlDialect,
+  DataSetInsertRow,
+  MysqlConnection,
+  DataSetInsertRequest,
+  DataSetConnectionTest,
+} from "./dataSetInsert";
+
 export type {
   ConflictPolicy,
   MergeSource,

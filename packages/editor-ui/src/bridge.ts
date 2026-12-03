@@ -1,4 +1,9 @@
-import type { WisdomRoot, WisdomTemplates } from "@wisdom/core";
+import type {
+  DataSetConnectionTest,
+  DataSetInsertRequest,
+  WisdomRoot,
+  WisdomTemplates,
+} from "@wisdom/core";
 
 export type RecentItem = { path: string; name: string; exists?: boolean };
 
@@ -34,7 +39,10 @@ export type HostMessage =
       requestId: number;
       result: { path: string; name: string } | null;
       error?: string;
-    };
+    }
+  | { type: "dataSetInserted"; requestId: number; error?: string }
+  | { type: "dataSetConnectionTested"; requestId: number; message?: string; error?: string }
+  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string };
 
 export type HostBridge = {
   ready(): void;
@@ -57,4 +65,7 @@ export type HostBridge = {
   openMerge?(): void;
   closeMerge?(): void;
   setMergeSession?(active: boolean, basePath?: string): void;
+  insertDataSet?(request: DataSetInsertRequest): Promise<void>;
+  testDataSetConnection?(request: DataSetConnectionTest): Promise<string>;
+  pickSqliteFile?(): Promise<string | null>;
 };

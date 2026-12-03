@@ -29,7 +29,7 @@ const ctx = {
   entryPoints: ["src/extension.ts"],
   bundle: true,
   outfile: "dist/extension.js",
-  external: ["vscode"],
+  external: ["vscode", "mysql2", "mysql2/promise", "node:sqlite"],
   platform: "node",
   format: "cjs",
   sourcemap: true,

@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import {
   ensureWisdomShape,
   assertNewMergePath,
+  type DataSetConnectionTest,
+  type DataSetInsertRequest,
   type WisdomRoot,
 } from "@wisdom/core";
 import type { HostBridge, HostMessage, MergeFilePayload, RecentItem } from "@wisdom/editor-ui";
@@ -115,6 +117,9 @@ export class TauriHost {
       setMergeSession: (active) => {
         this.merging = active;
       },
+      insertDataSet: (request) => this.insertDataSet(request),
+      testDataSetConnection: (request) => this.testDataSetConnection(request),
+      pickSqliteFile: () => this.pickSqliteFile(),
     };
   }
 
@@ -311,6 +316,32 @@ export class TauriHost {
     } catch (e) {
       throw new Error(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  async insertDataSet(request: DataSetInsertRequest): Promise<void> {
+    try {
+      await invoke("insert_data_set", { request });
+    } catch (e) {
+      throw new Error(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async testDataSetConnection(request: DataSetConnectionTest): Promise<string> {
+    try {
+      return await invoke<string>("test_data_set_connection", { request });
+    } catch (e) {
+      throw new Error(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async pickSqliteFile(): Promise<string | null> {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      title: "选择 SQLite 数据库",
+      filters: [{ name: "SQLite", extensions: ["db", "db3", "sqlite", "sqlite3"] }],
+    });
+    return typeof picked === "string" ? picked : null;
   }
 
   async save() {

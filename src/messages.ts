@@ -1,4 +1,9 @@
-import type { WisdomRoot, WisdomTemplates } from "@wisdom/core";
+import type {
+  DataSetConnectionTest,
+  DataSetInsertRequest,
+  WisdomRoot,
+  WisdomTemplates,
+} from "@wisdom/core";
 
 export type MergeFilePayload = {
   path: string;
@@ -32,7 +37,10 @@ export type HostToWebview =
       requestId: number;
       result: { path: string; name: string } | null;
       error?: string;
-    };
+    }
+  | { type: "dataSetInserted"; requestId: number; error?: string }
+  | { type: "dataSetConnectionTested"; requestId: number; message?: string; error?: string }
+  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string };
 
 /** Webview → Host */
 export type WebviewToHost =
@@ -47,4 +55,7 @@ export type WebviewToHost =
       sourcePaths: string[];
     }
   | { type: "openMerged"; path: string }
-  | { type: "closeMerge" };
+  | { type: "closeMerge" }
+  | ({ type: "insertDataSet"; requestId: number } & DataSetInsertRequest)
+  | ({ type: "testDataSetConnection"; requestId: number } & DataSetConnectionTest)
+  | { type: "pickSqliteFile"; requestId: number };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WisdomRoot, WisdomTemplates } from "@wisdom/core";
+import { DataSetInsertDialog } from "./components/DataSetInsertDialog";
 import { MergeWizard } from "./components/MergeWizard";
 import type { HostBridge, MergeFilePayload, RecentItem } from "./bridge";
 import { isDarkTheme, observeHostTheme, syncHostThemeClass } from "./theme";
@@ -11,6 +12,7 @@ import { ResultTab } from "./components/ResultTab";
 import { MetaTab } from "./components/MetaTab";
 import { JsonTab } from "./components/JsonTab";
 import { LoadingPane } from "./components/LoadingPane";
+import { BrandMark } from "./components/BrandMark";
 import { afterNextPaint } from "./paint";
 
 const TABS = [
@@ -41,6 +43,7 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
   const [savedFlash, setSavedFlash] = useState(false);
   const [missingItem, setMissingItem] = useState<RecentItem | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [insertOpen, setInsertOpen] = useState(false);
   const [mergeFiles, setMergeFiles] = useState<MergeFilePayload[] | undefined>(undefined);
   const [docGen, setDocGen] = useState(0);
   const [tabPainted, setTabPainted] = useState(false);
@@ -175,7 +178,7 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
     return (
       <div className="page welcome-page">
         <div className="welcome">
-          <div className="brand-mark" aria-hidden />
+          <BrandMark />
           <p className="welcome-kicker">Wisdom Lab</p>
           <h1 className="welcome-title">Wisdom 编辑器</h1>
           <p className="welcome-text">打开 .wisdom 申校文件，开始编辑电表、方案与结果明细。</p>
@@ -302,13 +305,23 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
   return (
     <div className="page">
       <header className="top">
-        <div className="brand-mark" aria-hidden />
+        <BrandMark />
         <span className="title">{fileName || "未命名.wisdom"}</span>
         {dirty && <span className="dirty-badge">已修改</span>}
         {savedFlash && <span className="saved-badge">已保存</span>}
         <button type="button" className="btn small top-merge-btn" onClick={startMerge}>
           合并…
         </button>
+        {bridge.insertDataSet && (
+          <button
+            type="button"
+            className="btn small top-merge-btn"
+            onClick={() => setInsertOpen(true)}
+            disabled={!filePath}
+          >
+            写入数据库…
+          </button>
+        )}
       </header>
       {warnings.length > 0 && (
         <div className="warning-banner" role="alert">
@@ -364,6 +377,14 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
         )}
       </main>
       {mergeOverlay}
+      <DataSetInsertDialog
+        open={insertOpen}
+        data={data}
+        filePath={filePath}
+        dirty={dirty}
+        bridge={bridge}
+        onClose={() => setInsertOpen(false)}
+      />
     </div>
   );
 }

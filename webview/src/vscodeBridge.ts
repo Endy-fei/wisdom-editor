@@ -30,7 +30,10 @@ function isHostMessage(msg: unknown): msg is HostMessage {
     type === "mergeFilesAdded" ||
     type === "mergeProgress" ||
     type === "mergeFilesPicked" ||
-    type === "mergeSaved"
+    type === "mergeSaved" ||
+    type === "dataSetInserted" ||
+    type === "dataSetConnectionTested" ||
+    type === "sqliteFilePicked"
   );
 }
 
@@ -87,6 +90,24 @@ export function createVsCodeBridge(): HostBridge {
           if (msg.error) waiter?.reject(new Error(msg.error));
           else waiter?.resolve(msg.result);
         }
+        if (msg.type === "dataSetInserted") {
+          const waiter = pending.get(msg.requestId);
+          pending.delete(msg.requestId);
+          if (msg.error) waiter?.reject(new Error(msg.error));
+          else waiter?.resolve(undefined);
+        }
+        if (msg.type === "dataSetConnectionTested") {
+          const waiter = pending.get(msg.requestId);
+          pending.delete(msg.requestId);
+          if (msg.error) waiter?.reject(new Error(msg.error));
+          else waiter?.resolve(msg.message ?? "");
+        }
+        if (msg.type === "sqliteFilePicked") {
+          const waiter = pending.get(msg.requestId);
+          pending.delete(msg.requestId);
+          if (msg.error) waiter?.reject(new Error(msg.error));
+          else waiter?.resolve(msg.path);
+        }
         handler(msg);
       };
       window.addEventListener("message", listener);
@@ -108,6 +129,15 @@ export function createVsCodeBridge(): HostBridge {
     },
     closeMerge() {
       vscode.postMessage({ type: "closeMerge" });
+    },
+    insertDataSet(request) {
+      return rpc({ type: "insertDataSet", ...request });
+    },
+    testDataSetConnection(request) {
+      return rpc({ type: "testDataSetConnection", ...request }, 20000);
+    },
+    pickSqliteFile() {
+      return rpc({ type: "pickSqliteFile" });
     },
   };
 }

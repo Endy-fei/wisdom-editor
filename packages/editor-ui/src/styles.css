@@ -212,23 +212,22 @@ body {
 }
 
 .brand-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  background: var(--mint);
-  box-shadow: none;
+  width: 32px;
+  height: 32px;
+  display: block;
   flex-shrink: 0;
-  position: relative;
+  overflow: visible;
 }
 
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1.5px solid var(--brand-ring);
-  border-radius: 50%;
-  border-top-color: transparent;
-  transform: rotate(-20deg);
+.brand-mark-halo {
+  fill: var(--panel);
+}
+
+.welcome .brand-mark {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  filter: drop-shadow(0 10px 18px rgba(6, 36, 31, 0.28));
 }
 
 .title {
@@ -1681,6 +1680,113 @@ select.cell-input {
 
 .welcome .btn + .btn {
   margin-left: 0;
+}
+
+.dataset-dialog {
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  padding: 18px 18px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+}
+
+.dataset-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-top: 12px;
+}
+
+.dataset-span,
+.dataset-sql-head,
+.dataset-sql,
+.dataset-row,
+.dataset-warn,
+.dataset-error,
+.dataset-done {
+  grid-column: 1 / -1;
+}
+
+.dataset-path-row {
+  display: flex;
+  gap: 8px;
+}
+
+.dataset-path-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dataset-row {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+
+.dataset-row div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dataset-row dt {
+  margin: 0;
+  color: var(--text-mute);
+  font-size: 11px;
+}
+
+.dataset-row dd {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dataset-sql-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.dataset-sql {
+  margin: 6px 0 0;
+  max-height: 140px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dataset-warn,
+.dataset-error,
+.dataset-done {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dataset-warn,
+.dataset-error {
+  color: var(--copper);
+}
+
+.dataset-done {
+  color: var(--mint);
 }
 
 @media (max-width: 800px) {

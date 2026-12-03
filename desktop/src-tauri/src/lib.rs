@@ -1,4 +1,5 @@
 mod commands;
+mod data_set_insert;
 mod recent;
 mod wisdom_io;
 
@@ -75,6 +76,8 @@ pub fn run() {
             commands::save_wisdom,
             commands::save_wisdom_as,
             commands::save_merged_wisdom,
+            data_set_insert::insert_data_set,
+            data_set_insert::test_data_set_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
