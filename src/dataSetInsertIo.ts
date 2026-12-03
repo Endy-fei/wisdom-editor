@@ -1,4 +1,5 @@
 import fs from "fs";
+import { createRequire } from "node:module";
 import {
   DATA_SET_DUPLICATE_MESSAGE,
   assertDataSetRow,
@@ -81,13 +82,13 @@ function requireMysql(mysql: MysqlConnection | undefined): MysqlConnection {
   return { ...mysql, host, user, database };
 }
 
+const nodeRequire = createRequire(__filename);
+
 async function loadSqlite(): Promise<NodeSqlite> {
   try {
+    // 不用 new Function + import()：Vitest 在 vm 里执行时会抛 ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING。
     const specifier = ["node", "sqlite"].join(":");
-    const load = new Function("specifier", "return import(specifier)") as (
-      specifier: string
-    ) => Promise<NodeSqlite>;
-    return await load(specifier);
+    return nodeRequire(specifier) as NodeSqlite;
   } catch {
     throw new Error("当前环境不能直接打开 SQLite。请使用桌面版，或升级到带 Node.js 22 的编辑器。");
   }

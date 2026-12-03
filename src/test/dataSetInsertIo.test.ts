@@ -1,4 +1,5 @@
 import fs from "fs";
+import { createRequire } from "node:module";
 import os from "os";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,12 +12,13 @@ type SqliteDb = {
   close(): void;
 };
 
+const nodeRequire = createRequire(__filename);
+
 async function openSqlite(file: string, readOnly = false): Promise<SqliteDb> {
   const specifier = ["node", "sqlite"].join(":");
-  const load = new Function("specifier", "return import(specifier)") as (specifier: string) => Promise<{
+  const mod = nodeRequire(specifier) as {
     DatabaseSync: new (filename: string, options?: { readOnly?: boolean }) => SqliteDb;
-  }>;
-  const mod = await load(specifier);
+  };
   return new mod.DatabaseSync(file, { readOnly });
 }
 
