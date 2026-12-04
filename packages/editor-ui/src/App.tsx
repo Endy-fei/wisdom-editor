@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WisdomRoot, WisdomTemplates } from "@wisdom/core";
+import { DataSetBatchDialog } from "./components/DataSetBatchDialog";
 import { DataSetInsertDialog } from "./components/DataSetInsertDialog";
 import { MergeWizard } from "./components/MergeWizard";
-import type { HostBridge, MergeFilePayload, RecentItem } from "./bridge";
+import type { DataSetBatchFile, HostBridge, MergeFilePayload, RecentItem } from "./bridge";
 import { isDarkTheme, observeHostTheme, syncHostThemeClass } from "./theme";
 import { applyUiStyle } from "./uiStyles";
 import { MeterTab } from "./components/MeterTab";
@@ -44,6 +45,8 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
   const [missingItem, setMissingItem] = useState<RecentItem | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [insertOpen, setInsertOpen] = useState(false);
+  const [batchFiles, setBatchFiles] = useState<DataSetBatchFile[] | null>(null);
+  const [batchSession, setBatchSession] = useState(0);
   const [mergeFiles, setMergeFiles] = useState<MergeFilePayload[] | undefined>(undefined);
   const [docGen, setDocGen] = useState(0);
   const [tabPainted, setTabPainted] = useState(false);
@@ -95,6 +98,9 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
       } else if (msg.type === "openMerge") {
         setMergeFiles(msg.files);
         setMergeOpen(true);
+      } else if (msg.type === "openDataSetBatch") {
+        setBatchSession((n) => n + 1);
+        setBatchFiles(msg.files);
       } else if (msg.type === "warning" && typeof msg.text === "string") {
         setWarnings((prev) => [...prev, msg.text]);
       } else if (msg.type === "saved") {
@@ -171,6 +177,15 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
         setMergeOpen(false);
         setMergeFiles(undefined);
       }}
+    />
+  ) : null;
+
+  const batchOverlay = batchFiles ? (
+    <DataSetBatchDialog
+      key={batchSession}
+      files={batchFiles}
+      bridge={bridge}
+      onClose={() => setBatchFiles(null)}
     />
   ) : null;
 
@@ -289,6 +304,7 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
           </div>
         )}
         {mergeOverlay}
+        {batchOverlay}
       </div>
     );
   }
@@ -298,6 +314,7 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
       <>
         <LoadingPane />
         {mergeOverlay}
+        {batchOverlay}
       </>
     );
   }
@@ -377,6 +394,7 @@ export function WisdomEditorApp({ bridge }: { bridge: HostBridge }) {
         )}
       </main>
       {mergeOverlay}
+      {batchOverlay}
       <DataSetInsertDialog
         open={insertOpen}
         data={data}

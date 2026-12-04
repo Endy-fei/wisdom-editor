@@ -43,6 +43,36 @@ function duplicateMessage(error: unknown): string | undefined {
   return undefined;
 }
 
+function explainInsertError(error: unknown): Error {
+  const duplicate = duplicateMessage(error);
+  if (duplicate) {
+    return new Error(duplicate);
+  }
+  const text = error instanceof Error ? error.message : String(error);
+  if (text.includes("Cannot find module") || text.includes("MODULE_NOT_FOUND")) {
+    return new Error("缺少数据库驱动。请在仓库根目录执行 npm install 后重试。");
+  }
+  if (
+    text.startsWith("找不到") ||
+    text.startsWith("请") ||
+    text.startsWith("当前") ||
+    text.startsWith("打开") ||
+    text.startsWith("没有") ||
+    text.startsWith("缺少") ||
+    text.startsWith("MySQL") ||
+    text.startsWith("主键") ||
+    text.startsWith("数据集") ||
+    text.startsWith("方案") ||
+    text.startsWith("保存") ||
+    text.startsWith("DataPath") ||
+    text.startsWith("表名") ||
+    text.startsWith("ID ")
+  ) {
+    return error instanceof Error ? error : new Error(text);
+  }
+  return new Error(`写入失败：${text}`);
+}
+
 function paramsOf(request: DataSetInsertRequest): [string, string, string, string] {
   assertTableName(request.table);
   const row = {
@@ -221,32 +251,6 @@ export async function insertDataSet(request: DataSetInsertRequest): Promise<void
     }
     throw new Error("不支持的数据库类型");
   } catch (error) {
-    const duplicate = duplicateMessage(error);
-    if (duplicate) {
-      throw new Error(duplicate);
-    }
-    const text = error instanceof Error ? error.message : String(error);
-    if (text.includes("Cannot find module") || text.includes("MODULE_NOT_FOUND")) {
-      throw new Error("缺少数据库驱动。请在仓库根目录执行 npm install 后重试。");
-    }
-    if (
-      text.startsWith("找不到") ||
-      text.startsWith("请") ||
-      text.startsWith("当前") ||
-      text.startsWith("打开") ||
-      text.startsWith("没有") ||
-      text.startsWith("缺少") ||
-      text.startsWith("MySQL") ||
-      text.startsWith("主键") ||
-      text.startsWith("数据集") ||
-      text.startsWith("方案") ||
-      text.startsWith("保存") ||
-      text.startsWith("DataPath") ||
-      text.startsWith("表名") ||
-      text.startsWith("ID ")
-    ) {
-      throw error instanceof Error ? error : new Error(text);
-    }
-    throw new Error(`写入失败：${text}`);
+    throw explainInsertError(error);
   }
 }

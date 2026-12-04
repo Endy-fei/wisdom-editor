@@ -53,6 +53,43 @@ export function formatSaveTime(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+/** TestingApp names a saved file `{方案名}_{yyyyMMddHHmmss}.wisdom` at the same moment as SaveTime. */
+const WISDOM_SAVE_STAMP = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\.wisdom$/i;
+
+export function saveTimeFromWisdomName(filePath: string): string | undefined {
+  const name = filePath.split(/[/\\]/).pop() ?? "";
+  const match = WISDOM_SAVE_STAMP.exec(name);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return undefined;
+  }
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return undefined;
+  }
+  return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}`;
+}
+
+/** File-name stamp, then the file's last write time, then `now`. */
+export function resolveWisdomSaveTime(
+  filePath: string,
+  modifiedMs?: number | null,
+  now: Date = new Date()
+): string {
+  const named = saveTimeFromWisdomName(filePath);
+  if (named) return named;
+  if (typeof modifiedMs === "number" && Number.isFinite(modifiedMs)) {
+    return formatSaveTime(new Date(modifiedMs));
+  }
+  return formatSaveTime(now);
+}
+
 export function assertTableName(table: string): string {
   const name = table.trim();
   if (!TABLE_NAME.test(name) || name.length > 64) {

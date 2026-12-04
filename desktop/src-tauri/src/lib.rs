@@ -32,6 +32,7 @@ pub fn run() {
             let file_menu = SubmenuBuilder::new(app, "文件")
                 .text("menu-open", "打开…")
                 .text("menu-merge", "合并…")
+                .text("menu-insert-data-set", "写入数据库…")
                 .text("menu-save", "保存")
                 .text("menu-save-as", "另存为…")
                 .separator()
@@ -54,6 +55,7 @@ pub fn run() {
                 let event_name = match id {
                     "menu-open" => Some("menu-open"),
                     "menu-merge" => Some("menu-merge"),
+                    "menu-insert-data-set" => Some("menu-insert-data-set"),
                     "menu-save" => Some("menu-save"),
                     "menu-save-as" => Some("menu-save-as"),
                     "menu-check-update" => Some("menu-check-update"),
@@ -77,6 +79,9 @@ pub fn run() {
             commands::save_wisdom_as,
             commands::save_merged_wisdom,
             data_set_insert::insert_data_set,
+            data_set_insert::insert_data_set_many,
+            data_set_insert::prepare_data_set_files,
+            data_set_insert::wisdom_file_modified_ms,
             data_set_insert::test_data_set_connection,
         ])
         .run(tauri::generate_context!())

@@ -7,7 +7,15 @@ import {
   type DataSetInsertRequest,
   type WisdomRoot,
 } from "@wisdom/core";
-import type { HostBridge, HostMessage, MergeFilePayload, RecentItem } from "@wisdom/editor-ui";
+import type {
+  DataSetBatchFile,
+  DataSetBatchInsertRequest,
+  DataSetBatchResult,
+  HostBridge,
+  HostMessage,
+  MergeFilePayload,
+  RecentItem,
+} from "@wisdom/editor-ui";
 import { buildTemplates } from "./templates";
 
 export type OpenResult = {
@@ -21,6 +29,11 @@ export type StartupState = {
   recent: RecentItem[];
   openPath?: string;
 };
+
+function sameFile(a: string, b: string): boolean {
+  const norm = (value: string) => value.replace(/[\\/]+/g, "\\").replace(/\\+$/g, "");
+  return norm(a).toLowerCase() === norm(b).toLowerCase();
+}
 
 export class TauriHost {
   private listeners = new Set<(msg: HostMessage) => void>();
@@ -120,6 +133,9 @@ export class TauriHost {
       insertDataSet: (request) => this.insertDataSet(request),
       testDataSetConnection: (request) => this.testDataSetConnection(request),
       pickSqliteFile: () => this.pickSqliteFile(),
+      wisdomModifiedAt: (path) => this.wisdomModifiedAt(path),
+      pickDataSetFiles: () => this.pickDataSetFiles(),
+      insertDataSetMany: (request) => this.insertDataSetMany(request),
     };
   }
 
@@ -318,6 +334,48 @@ export class TauriHost {
     }
   }
 
+  async beginDataSetBatch(): Promise<void> {
+    try {
+      const files = await this.pickDataSetFiles();
+      if (!files?.length) return;
+      this.emit({ type: "openDataSetBatch", files });
+    } catch (e) {
+      this.emit({
+        type: "warning",
+        text: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
+
+  private async pickDataSetFiles(): Promise<DataSetBatchFile[] | null> {
+    const picked = await open({
+      multiple: true,
+      directory: false,
+      title: "选择要写入数据库的 .wisdom 文件",
+      filters: [{ name: "Wisdom", extensions: ["wisdom"] }],
+    });
+    const paths = Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+    if (paths.length === 0) return null;
+    const files = await invoke<DataSetBatchFile[]>("prepare_data_set_files", { paths });
+    if (this.dirty && this.currentPath) {
+      const current = this.currentPath;
+      for (const file of files) {
+        if (!file.error && sameFile(file.path, current)) {
+          file.error = "文件有未保存的修改。请先保存，再写入磁盘上的路径。";
+        }
+      }
+    }
+    return files;
+  }
+
+  async insertDataSetMany(request: DataSetBatchInsertRequest): Promise<DataSetBatchResult> {
+    try {
+      return await invoke<DataSetBatchResult>("insert_data_set_many", { request });
+    } catch (e) {
+      throw new Error(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async insertDataSet(request: DataSetInsertRequest): Promise<void> {
     try {
       await invoke("insert_data_set", { request });
@@ -331,6 +389,15 @@ export class TauriHost {
       return await invoke<string>("test_data_set_connection", { request });
     } catch (e) {
       throw new Error(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async wisdomModifiedAt(path: string): Promise<number | null> {
+    try {
+      const modified = await invoke<number | null>("wisdom_file_modified_ms", { path });
+      return typeof modified === "number" ? modified : null;
+    } catch {
+      return null;
     }
   }
 

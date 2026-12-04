@@ -40,7 +40,8 @@ export type HostToWebview =
     }
   | { type: "dataSetInserted"; requestId: number; error?: string }
   | { type: "dataSetConnectionTested"; requestId: number; message?: string; error?: string }
-  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string };
+  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string }
+  | { type: "wisdomModifiedAt"; requestId: number; modifiedMs: number | null; error?: string };
 
 /** Webview → Host */
 export type WebviewToHost =
@@ -58,4 +59,5 @@ export type WebviewToHost =
   | { type: "closeMerge" }
   | ({ type: "insertDataSet"; requestId: number } & DataSetInsertRequest)
   | ({ type: "testDataSetConnection"; requestId: number } & DataSetConnectionTest)
-  | { type: "pickSqliteFile"; requestId: number };
+  | { type: "pickSqliteFile"; requestId: number }
+  | { type: "wisdomModifiedAt"; requestId: number; path: string };

@@ -1,6 +1,7 @@
 import type {
   DataSetConnectionTest,
   DataSetInsertRequest,
+  SqlDialect,
   WisdomRoot,
   WisdomTemplates,
 } from "@wisdom/core";
@@ -11,6 +12,28 @@ export type MergeFilePayload = {
   path: string;
   name: string;
   data: WisdomRoot;
+};
+
+export type DataSetBatchFile = {
+  path: string;
+  id: string;
+  schemeName: string;
+  error?: string;
+  /** File last-write time, unix milliseconds. */
+  modifiedMs?: number;
+};
+
+export type DataSetBatchInsertRequest = {
+  dialect: SqlDialect;
+  table: string;
+  rows: { id: string; schemeName: string; dataPath: string; saveTime: string }[];
+  sqlitePath?: string;
+  mysql?: DataSetInsertRequest["mysql"];
+};
+
+export type DataSetBatchResult = {
+  inserted: string[];
+  skipped: { path: string; message: string }[];
 };
 
 export type HostMessage =
@@ -42,7 +65,9 @@ export type HostMessage =
     }
   | { type: "dataSetInserted"; requestId: number; error?: string }
   | { type: "dataSetConnectionTested"; requestId: number; message?: string; error?: string }
-  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string };
+  | { type: "sqliteFilePicked"; requestId: number; path: string | null; error?: string }
+  | { type: "wisdomModifiedAt"; requestId: number; modifiedMs: number | null; error?: string }
+  | { type: "openDataSetBatch"; files: DataSetBatchFile[] };
 
 export type HostBridge = {
   ready(): void;
@@ -68,4 +93,9 @@ export type HostBridge = {
   insertDataSet?(request: DataSetInsertRequest): Promise<void>;
   testDataSetConnection?(request: DataSetConnectionTest): Promise<string>;
   pickSqliteFile?(): Promise<string | null>;
+  /** Last write time of a .wisdom file, unix milliseconds. */
+  wisdomModifiedAt?(path: string): Promise<number | null>;
+  /** Desktop only: choose .wisdom files and read their data_set fields. */
+  pickDataSetFiles?(): Promise<DataSetBatchFile[] | null>;
+  insertDataSetMany?(request: DataSetBatchInsertRequest): Promise<DataSetBatchResult>;
 };

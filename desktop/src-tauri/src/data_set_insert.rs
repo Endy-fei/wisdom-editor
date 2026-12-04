@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use mysql::prelude::Queryable;
 use rusqlite::{params, Connection, OpenFlags};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const DUPLICATE: &str = "主键已存在，这条数据集已经在表里";
 
@@ -239,6 +239,229 @@ pub fn test_data_set_connection(request: DataSetConnectionTest) -> Result<String
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparedDataSetFile {
+    pub path: String,
+    pub id: String,
+    pub scheme_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modified_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSetManyRow {
+    pub id: String,
+    pub scheme_name: String,
+    pub save_time: String,
+    pub data_path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSetManyRequest {
+    pub dialect: String,
+    pub table: String,
+    pub rows: Vec<DataSetManyRow>,
+    pub sqlite_path: Option<String>,
+    pub mysql: Option<MysqlConnection>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSetSkip {
+    pub path: String,
+    pub message: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSetManyResult {
+    pub inserted: Vec<String>,
+    pub skipped: Vec<DataSetSkip>,
+}
+
+fn path_key(path: &str) -> String {
+    let normalized = path.replace('/', "\\");
+    if cfg!(windows) {
+        normalized.to_lowercase()
+    } else {
+        normalized
+    }
+}
+
+fn scheme_name_of(data: &serde_json::Value) -> String {
+    data.get("Scheme")
+        .and_then(|scheme| scheme.get("Name"))
+        .and_then(|name| name.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn modified_ms(path: &Path) -> Option<i64> {
+    let modified = path.metadata().ok()?.modified().ok()?;
+    let millis = modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_millis();
+    i64::try_from(millis).ok()
+}
+
+fn prepare_one(path: &str) -> PreparedDataSetFile {
+    let file = Path::new(path);
+    let modified = modified_ms(file);
+    let failed = |message: String| PreparedDataSetFile {
+        path: path.to_string(),
+        id: String::new(),
+        scheme_name: String::new(),
+        modified_ms: modified,
+        error: Some(message),
+    };
+    if !file.is_file() {
+        return failed("找不到文件".into());
+    }
+    let data = match crate::wisdom_io::read_wisdom(file) {
+        Ok((data, _)) => data,
+        Err(error) => return failed(error),
+    };
+    let id = data
+        .get("ID")
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if id.is_empty() {
+        return failed("数据集 ID 为空，无法写入".into());
+    }
+    PreparedDataSetFile {
+        path: path.to_string(),
+        id,
+        scheme_name: scheme_name_of(&data),
+        modified_ms: modified,
+        error: None,
+    }
+}
+
+#[tauri::command]
+pub fn wisdom_file_modified_ms(path: String) -> Option<i64> {
+    modified_ms(Path::new(path.trim()))
+}
+
+#[tauri::command]
+pub fn prepare_data_set_files(paths: Vec<String>) -> Vec<PreparedDataSetFile> {
+    let mut seen = std::collections::HashSet::new();
+    let mut files = Vec::new();
+    for path in paths {
+        let key = path_key(path.trim());
+        if key.is_empty() || !seen.insert(key) {
+            continue;
+        }
+        files.push(prepare_one(path.trim()));
+    }
+    files
+}
+
+fn skip(path: &str, message: impl Into<String>) -> DataSetSkip {
+    DataSetSkip {
+        path: path.to_string(),
+        message: message.into(),
+    }
+}
+
+fn row_request(request: &DataSetManyRequest, row: &DataSetManyRow) -> DataSetInsertRequest {
+    DataSetInsertRequest {
+        dialect: request.dialect.clone(),
+        table: request.table.clone(),
+        id: row.id.clone(),
+        scheme_name: row.scheme_name.clone(),
+        save_time: row.save_time.clone(),
+        data_path: row.data_path.clone(),
+        sqlite_path: request.sqlite_path.clone(),
+        mysql: None,
+    }
+}
+
+fn insert_many_sqlite(request: &DataSetManyRequest) -> Result<DataSetManyResult, String> {
+    let file = sqlite_file(request.sqlite_path.as_deref())?;
+    let sql = insert_sql("sqlite", &request.table)?;
+    let conn = Connection::open(file).map_err(|e| format!("打开 SQLite 失败：{e}"))?;
+    let mut inserted = Vec::new();
+    let mut skipped = Vec::new();
+    for row in &request.rows {
+        let single = row_request(request, row);
+        if let Err(error) = assert_row("sqlite", &single) {
+            skipped.push(skip(&row.data_path, error));
+            continue;
+        }
+        match conn.execute(
+            &sql,
+            params![row.id, row.scheme_name, row.save_time, row.data_path],
+        ) {
+            Ok(changes) if changes == 1 => inserted.push(row.data_path.clone()),
+            Ok(_) => skipped.push(skip(&row.data_path, "没有写入任何行")),
+            Err(error) => {
+                let text = error.to_string();
+                let message = if is_duplicate(&text) {
+                    DUPLICATE.to_string()
+                } else {
+                    format!("写入失败：{text}")
+                };
+                skipped.push(skip(&row.data_path, message));
+            }
+        }
+    }
+    Ok(DataSetManyResult { inserted, skipped })
+}
+
+fn insert_many_mysql(request: &DataSetManyRequest) -> Result<DataSetManyResult, String> {
+    let mysql_conn = request
+        .mysql
+        .as_ref()
+        .ok_or_else(|| "请填写 MySQL 连接".to_string())?;
+    let sql = insert_sql("mysql", &request.table)?;
+    let mut conn = open_mysql(mysql_conn)?;
+    let mut inserted = Vec::new();
+    let mut skipped = Vec::new();
+    for row in &request.rows {
+        let single = row_request(request, row);
+        if let Err(error) = assert_row("mysql", &single) {
+            skipped.push(skip(&row.data_path, error));
+            continue;
+        }
+        match conn.exec_drop(
+            &sql,
+            (&row.id, &row.scheme_name, &row.save_time, &row.data_path),
+        ) {
+            Ok(()) => inserted.push(row.data_path.clone()),
+            Err(error) => {
+                let text = error.to_string();
+                let message = if is_duplicate(&text) {
+                    DUPLICATE.to_string()
+                } else {
+                    format!("写入失败：{text}")
+                };
+                skipped.push(skip(&row.data_path, message));
+            }
+        }
+    }
+    Ok(DataSetManyResult { inserted, skipped })
+}
+
+#[tauri::command]
+pub fn insert_data_set_many(request: DataSetManyRequest) -> Result<DataSetManyResult, String> {
+    if request.rows.is_empty() {
+        return Err("没有可以写入的文件".into());
+    }
+    match request.dialect.as_str() {
+        "sqlite" => insert_many_sqlite(&request),
+        "mysql" => insert_many_mysql(&request),
+        _ => Err("不支持的数据库类型".into()),
+    }
+}
+
 #[tauri::command]
 pub fn insert_data_set(request: DataSetInsertRequest) -> Result<(), String> {
     let dialect = request.dialect.as_str();
@@ -381,5 +604,124 @@ mod tests {
         .unwrap_err();
         assert!(missing.contains("找不到表"));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn sqlite_batch_skips_duplicate_and_empty_id() {
+        let path = std::env::temp_dir().join(format!(
+            "wisdom-batch-{}-{}.db3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            r#"CREATE TABLE data_set (
+                ID NVARCHAR(255) NOT NULL PRIMARY KEY,
+                SchemeName NVARCHAR(255),
+                SaveTime DATETIME NOT NULL,
+                DataPath NVARCHAR(255)
+            )"#,
+        )
+        .unwrap();
+        drop(conn);
+
+        insert_data_set(DataSetInsertRequest {
+            dialect: "sqlite".into(),
+            table: "data_set".into(),
+            id: "keep".into(),
+            scheme_name: "方案".into(),
+            save_time: "2026-12-03 17:19:08".into(),
+            data_path: "D:\\keep.wisdom".into(),
+            sqlite_path: Some(path.to_string_lossy().into()),
+            mysql: None,
+        })
+        .unwrap();
+
+        let result = insert_data_set_many(DataSetManyRequest {
+            dialect: "sqlite".into(),
+            table: "data_set".into(),
+            sqlite_path: Some(path.to_string_lossy().into()),
+            mysql: None,
+            rows: vec![
+                DataSetManyRow {
+                    id: "new-a".into(),
+                    scheme_name: "方案".into(),
+                    save_time: "2026-12-01 08:00:00".into(),
+                    data_path: "D:\\a.wisdom".into(),
+                },
+                DataSetManyRow {
+                    id: "keep".into(),
+                    scheme_name: "方案".into(),
+                    save_time: "2026-12-03 17:19:08".into(),
+                    data_path: "D:\\keep-again.wisdom".into(),
+                },
+                DataSetManyRow {
+                    id: "  ".into(),
+                    scheme_name: "方案".into(),
+                    save_time: "2026-12-03 17:19:08".into(),
+                    data_path: "D:\\empty.wisdom".into(),
+                },
+            ],
+        })
+        .unwrap();
+        assert_eq!(result.inserted, vec!["D:\\a.wisdom".to_string()]);
+        assert_eq!(result.skipped.len(), 2);
+        assert_eq!(result.skipped[0].message, DUPLICATE);
+        assert!(result.skipped[1].message.contains("ID"));
+
+        let conn = Connection::open(&path).unwrap();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM data_set", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 2);
+        let saved: String = conn
+            .query_row(
+                "SELECT SaveTime FROM data_set WHERE ID = 'new-a'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(saved, "2026-12-01 08:00:00");
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn prepare_reads_id_and_reports_bad_files() {
+        let dir = std::env::temp_dir().join(format!(
+            "wisdom-prep-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("基本误差.wisdom");
+        crate::wisdom_io::write_wisdom(
+            &good,
+            &serde_json::json!({
+                "ID": "abc123",
+                "Scheme": { "Name": "基本误差" }
+            }),
+        )
+        .unwrap();
+        let bad = dir.join("bad.wisdom");
+        std::fs::write(&bad, b"not gzip").unwrap();
+        let good_path = good.to_string_lossy().to_string();
+        let files = prepare_data_set_files(vec![
+            good_path.clone(),
+            good_path,
+            bad.to_string_lossy().to_string(),
+        ]);
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].id, "abc123");
+        assert_eq!(files[0].scheme_name, "基本误差");
+        assert!(files[0].error.is_none());
+        assert!(files[1].error.as_deref().unwrap().contains("无法"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

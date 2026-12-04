@@ -1,3 +1,4 @@
+import fs from "fs";
 import * as vscode from "vscode";
 import type { HostToWebview, WebviewToHost } from "./messages";
 import { insertDataSet, testDataSetConnection } from "./dataSetInsertIo";
@@ -30,6 +31,19 @@ export async function handleDataSetWebviewMessage(
       };
       void webview.postMessage(msg);
     }
+    return true;
+  }
+
+  if (raw.type === "wisdomModifiedAt") {
+    let modifiedMs: number | null = null;
+    try {
+      const stat = fs.statSync(raw.path);
+      modifiedMs = stat.isFile() ? stat.mtimeMs : null;
+    } catch {
+      modifiedMs = null;
+    }
+    const msg: HostToWebview = { type: "wisdomModifiedAt", requestId: raw.requestId, modifiedMs };
+    void webview.postMessage(msg);
     return true;
   }
 

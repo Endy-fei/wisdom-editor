@@ -33,7 +33,8 @@ function isHostMessage(msg: unknown): msg is HostMessage {
     type === "mergeSaved" ||
     type === "dataSetInserted" ||
     type === "dataSetConnectionTested" ||
-    type === "sqliteFilePicked"
+    type === "sqliteFilePicked" ||
+    type === "wisdomModifiedAt"
   );
 }
 
@@ -108,6 +109,12 @@ export function createVsCodeBridge(): HostBridge {
           if (msg.error) waiter?.reject(new Error(msg.error));
           else waiter?.resolve(msg.path);
         }
+        if (msg.type === "wisdomModifiedAt") {
+          const waiter = pending.get(msg.requestId);
+          pending.delete(msg.requestId);
+          if (msg.error) waiter?.reject(new Error(msg.error));
+          else waiter?.resolve(msg.modifiedMs);
+        }
         handler(msg);
       };
       window.addEventListener("message", listener);
@@ -138,6 +145,9 @@ export function createVsCodeBridge(): HostBridge {
     },
     pickSqliteFile() {
       return rpc({ type: "pickSqliteFile" });
+    },
+    wisdomModifiedAt(path: string) {
+      return rpc<number | null>({ type: "wisdomModifiedAt", path });
     },
   };
 }

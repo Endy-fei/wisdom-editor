@@ -1789,6 +1789,57 @@ select.cell-input {
   color: var(--mint);
 }
 
+.dataset-batch-dialog {
+  width: min(640px, 100%);
+}
+
+.dataset-files {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.dataset-files li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.dataset-files li:first-child {
+  border-top: 0;
+}
+
+.dataset-file-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dataset-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.dataset-file-meta {
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.dataset-batch-note {
+  white-space: pre-wrap;
+}
+
 @media (max-width: 800px) {
   .split {
     grid-template-columns: 1fr;

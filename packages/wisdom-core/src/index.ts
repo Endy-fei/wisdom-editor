@@ -41,6 +41,8 @@ export {
 } from "./mergeWisdom";
 export {
   formatSaveTime,
+  saveTimeFromWisdomName,
+  resolveWisdomSaveTime,
   assertTableName,
   dataSetRowFromWisdom,
   assertDataSetRow,

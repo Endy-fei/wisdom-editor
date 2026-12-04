@@ -23,6 +23,10 @@ export function App() {
       bridge.openMerge?.();
     }).then((u) => unlisteners.push(u));
 
+    void listen("menu-insert-data-set", () => {
+      void host.beginDataSetBatch();
+    }).then((u) => unlisteners.push(u));
+
     void listen("menu-save", () => {
       void host.save();
     }).then((u) => unlisteners.push(u));
@@ -77,6 +81,9 @@ export function App() {
           onClick={() => bridge.openMerge?.()}
         >
           合并
+        </button>
+        <button type="button" className="btn" onClick={() => void host.beginDataSetBatch()}>
+          写入数据库
         </button>
         <button
           type="button"

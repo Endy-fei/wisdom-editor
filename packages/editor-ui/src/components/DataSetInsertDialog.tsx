@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   dataSetRowFromWisdom,
-  formatSaveTime,
+  resolveWisdomSaveTime,
+  saveTimeFromWisdomName,
   renderDataSetInsert,
   type DataSetConnectionTest,
   type DataSetInsertRequest,
@@ -74,12 +75,29 @@ export function DataSetInsertDialog({ open, data, filePath, dirty, bridge, onClo
 
   useEffect(() => {
     if (!open) return;
-    setSaveTime(formatSaveTime(new Date()));
     setError("");
     setDone("");
     setCopied(false);
     setBusy("");
-  }, [open]);
+    const named = saveTimeFromWisdomName(filePath);
+    if (named) {
+      setSaveTime(named);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      let modifiedMs: number | null = null;
+      try {
+        modifiedMs = (await bridge.wisdomModifiedAt?.(filePath)) ?? null;
+      } catch {
+        modifiedMs = null;
+      }
+      if (!cancelled) setSaveTime(resolveWisdomSaveTime(filePath, modifiedMs));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, filePath, bridge]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,7 +126,7 @@ export function DataSetInsertDialog({ open, data, filePath, dirty, bridge, onClo
     if (!open) return { sql: "", error: "", row: undefined };
     try {
       const row = dataSetRowFromWisdom(data, filePath, new Date());
-      row.saveTime = saveTime || row.saveTime;
+      row.saveTime = saveTime || resolveWisdomSaveTime(filePath);
       return { sql: renderDataSetInsert(dialect, table, row), error: "", row };
     } catch (e) {
       return {
@@ -231,7 +249,7 @@ export function DataSetInsertDialog({ open, data, filePath, dirty, bridge, onClo
         </h3>
         <p className="confirm-message">
           按检定软件保存数据集的方式插入一行：ID 用文件里的 ID，SchemeName 用方案名，SaveTime
-          用打开此窗口的时间，DataPath 用这份 .wisdom 的路径。
+          用文件名里的保存时间（没有则用文件修改时间），DataPath 用这份 .wisdom 的路径。
         </p>
         {dirty && (
           <p className="dataset-warn">文件有未保存的修改。请先保存，再写入磁盘上的路径。</p>
